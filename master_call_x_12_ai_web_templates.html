@@ -1,0 +1,257 @@
+<!--
+File 1: mastercall_modern.html
+Description: Minimal, elegant dark theme chat UI. Replace `YOUR_OPENAI_API_KEY` in script with your API key (note: putting key in client-side JS is insecure; see instructions below). To use safely, run a small proxy server that keeps the key private.
+-->
+
+<!-- mastercall_modern.html -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MasterCall X12 AI — Modern</title>
+  <style>
+    :root{--bg:#0b0d0f;--panel:#0f1418;--accent:#10a37f;--muted:#9aa3a8}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#050607 0%, #0b0d0f 100%);color:#e6eef1;display:flex;align-items:center;justify-content:center}
+    .card{width:420px;background:var(--panel);border-radius:14px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,.7);}
+    .header{display:flex;align-items:center;gap:12px}
+    .logo{width:56px;height:56px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#2b0b0b}
+    .logo img{width:100%;height:auto}
+    .title{font-weight:700;font-size:18px}
+    .subtitle{font-size:12px;color:var(--muted)}
+    .chat{height:360px;overflow:auto;margin-top:12px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:10px}
+    .msg{margin:8px 0;display:flex}
+    .msg.user{justify-content:flex-end}
+    .bubble{max-width:78%;padding:10px 12px;border-radius:12px;line-height:1.35}
+    .bubble.user{background:#0b6d58;border-bottom-right-radius:4px}
+    .bubble.ai{background:linear-gradient(90deg,#121416,#0f1720);border:1px solid rgba(255,255,255,0.02);border-bottom-left-radius:4px}
+    .input-row{display:flex;gap:8px;margin-top:12px}
+    input[type=text]{flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    button{padding:10px 12px;border-radius:10px;border:0;background:var(--accent);color:#061014;font-weight:700}
+    .note{font-size:11px;color:var(--muted);margin-top:8px;text-align:center}
+    .small-btn{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:6px;border-radius:8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="logo"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABR0lEQVR4nO3YPUoDQRAG4H8Yj1IYfQFhY2q6q0k0VxA2kg9oE5gq3YB7qI3Yg6YUh+GZs5m3c3M7O7p3ZmZ2Zndu+5x1n5zj3Z3VQhQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECP4fWgE2s3i7vI6H0a0oY6z20Gg8wq2q3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3yL8U9q6A0m0t2q3w3w5k6YNp9g7m3AAAAAElFTkSuQmCC" alt="logo"></div>
+      <div>
+        <div class="title">MasterCall X12 AI</div>
+        <div class="subtitle">Asisten AI — Modern</div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button id="clear" class="small-btn">Clear</button>
+      </div>
+    </div>
+
+    <div id="chat" class="chat"></div>
+
+    <div class="input-row">
+      <input id="input" type="text" placeholder="Ketik pesan... (contoh: Analisa XAUUSD)" />
+      <button id="send">Kirim</button>
+    </div>
+    <div class="note">Tip: Jangan masukkan API key di file ini jika ingin aman. Lihat petunjuk penggunaan di bawah.</div>
+  </div>
+
+  <script>
+    // ====== PENTING ======
+    // File demo ini melakukan request langsung ke OpenAI dari browser.
+    // **JANGAN** letakkan API key asli di file ini jika situs akan dipublikasikan.
+    // Untuk penggunaan aman: buat server proxy kecil (Node) yang menyimpan API key.
+    // Di bawah ini ada contoh fetch yang menggunakan endpoint '/api/chat' — ganti dengan server proxy kamu.
+
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const clearBtn = document.getElementById('clear');
+
+    clearBtn.addEventListener('click', ()=>{ chatEl.innerHTML = '' });
+
+    function appendMessage(text, who='ai'){
+      const wrapper = document.createElement('div');
+      wrapper.className = 'msg ' + (who==='user' ? 'user' : '');
+      const b = document.createElement('div');
+      b.className = 'bubble ' + (who==='user' ? 'user' : 'ai');
+      b.textContent = text;
+      wrapper.appendChild(b);
+      chatEl.appendChild(wrapper);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    async function queryOpenAI(prompt){
+      // ====== SAFE OPTION ======
+      // Replace this URL with your own server endpoint that proxies to OpenAI and keeps your key secret.
+      // Example server endpoint: https://yourdomain.com/api/chat
+      const PROXY_URL = '/api/chat'; // change to your proxy
+
+      // If you do want to call OpenAI directly from browser (insecure), uncomment and set API_KEY
+      // const API_KEY = 'YOUR_OPENAI_API_KEY';
+      // const resp = await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_KEY},body:JSON.stringify({model:'gpt-5-turbo',messages:[{role:'user',content:prompt}]})});
+      // const json = await resp.json(); return json.choices?.[0]?.message?.content || 'Tidak ada respon';
+
+      // Proxy example (recommended): send JSON {prompt}
+      const r = await fetch(PROXY_URL,{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})
+      });
+      if(!r.ok){throw new Error('Gagal ke proxy: '+r.statusText)}
+      const j = await r.json();
+      return j.text || j.reply || JSON.stringify(j);
+    }
+
+    sendBtn.addEventListener('click', async ()=>{
+      const text = inputEl.value.trim(); if(!text) return;
+      appendMessage(text,'user'); inputEl.value='';
+      appendMessage('Mengetik...');
+      try{
+        const res = await queryOpenAI(text);
+        // remove last "Mengetik..."
+        const typing = chatEl.querySelectorAll('.bubble.ai');
+        if(typing.length) typing[typing.length-1].textContent = res;
+      }catch(e){
+        const typing = chatEl.querySelectorAll('.bubble.ai');
+        if(typing.length) typing[typing.length-1].textContent = 'Error: '+e.message;
+      }
+    });
+
+    inputEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendBtn.click(); });
+  </script>
+
+<!--
+File 2: mastercall_futuristic.html
+Description: Futuristic variant with neon effects, animated typing, and a larger logo area.
+-->
+
+<!-- mastercall_futuristic.html -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MasterCall X12 AI — Futuristik</title>
+  <style>
+    :root{--bg:#070405;--panel:#0d0b0b;--neon:#ff2d2d;--muted:#a1a1a1}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:radial-gradient(ellipse at center,#0b0710 0%,#060203 60%);display:flex;align-items:center;justify-content:center;color:#fff}
+    .wrap{width:920px;display:flex;gap:20px}
+    .left{flex:1;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:24px;border-radius:14px}
+    .right{width:360px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:20px;border-radius:14px;position:relative}
+    .biglogo{display:flex;align-items:center;gap:14px}
+    .biglogo img{width:86px;height:86px;border-radius:16px;background:#2b0b0b;padding:6px}
+    h1{margin:0;font-size:20px}
+    .tag{font-size:12px;color:var(--muted)}
+    .panel{height:520px;overflow:auto;margin-top:14px;padding:12px;border-radius:10px}
+    .msg{margin:12px 0;display:flex}
+    .bubble.ai{background:linear-gradient(90deg,rgba(255,45,45,0.08),rgba(255,45,45,0.02));padding:12px;border-radius:12px;border-left:3px solid var(--neon);max-width:78%}
+    .bubble.user{background:rgba(255,255,255,0.06);padding:12px;border-radius:12px;margin-left:auto;max-width:78%}
+    .input{display:flex;gap:8px;margin-top:12px}
+    input[type=text]{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    button.primary{background:var(--neon);border-radius:12px;padding:10px 14px;border:0;font-weight:700;color:#210202}
+    .status{position:absolute;left:20px;bottom:18px;font-size:13px;color:var(--muted)}
+    .effects{position:absolute;right:18px;top:14px;display:flex;gap:8px}
+    .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.06);box-shadow:0 0 12px rgba(255,45,45,0.3)}
+    .typing{display:inline-block;opacity:0.9}
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="left">
+      <div class="biglogo">
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABR0lEQVR4nO3YPUoDQRAG4H8Yj1IYfQFhY2q6q0k0VxA2kg9oE5gq3YB7qI3Yg6YUh+GZs5m3c3M7O7p3ZmZ2Zndu+5x1n5zj3Z3VQhQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECBAgQIAAAQIECP4fWgE2s3i7vI6H0a0oY6z20Gg8wq2q3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3wK2o3oE4o3yL8U9q6A0m0t2q3w3w5k6YNp9g7m3AAAAAElFTkSuQmCC" alt="logo">
+        <div>
+          <h1>MasterCall X12 AI</h1>
+          <div class="tag">Futuristic Interface • Hitam + Neon Merah</div>
+        </div>
+      </div>
+
+      <div id="panel" class="panel"></div>
+
+      <div class="input">
+        <input id="q" type="text" placeholder="Tanyakan sesuatu (mis: sinyal XAUUSD, ringkas video)" />
+        <button id="go" class="primary">Kirim</button>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="effects"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      <div class="small">Mode: <strong>MasterCall X12</strong></div>
+      <div style="height:12px"></div>
+      <div class="small">Petunjuk: Ganti endpoint `/api/chat` pada skrip dengan proxy yang menyimpan API key.</div>
+      <div style="height:20px"></div>
+      <div style="border-radius:10px;padding:12px;background:rgba(255,255,255,0.02)">
+        <div style="font-weight:700">Pengaturan Cepat</div>
+        <div class="small">Model: gpt-5-turbo (sesuaikan di server)</div>
+        <div class="small">Tampilan: Neon merah, animasi mengetik</div>
+      </div>
+      <div class="status">Status: <span id="stat">Idle</span></div>
+    </div>
+  </div>
+
+  <script>
+    // NOTE: Sama seperti file sebelumnya, untuk keamanan jangan taruh API key langsung di client.
+    const panel = document.getElementById('panel');
+    const q = document.getElementById('q');
+    const go = document.getElementById('go');
+    const stat = document.getElementById('stat');
+
+    function addUser(text){
+      const d = document.createElement('div'); d.className='msg';
+      d.innerHTML = '<div class="bubble user">'+escapeHtml(text)+'</div>';
+      panel.appendChild(d); panel.scrollTop = panel.scrollHeight;
+    }
+    function addAI(text){
+      const d = document.createElement('div'); d.className='msg';
+      d.innerHTML = '<div class="bubble ai"><span class="typing">'+escapeHtml(text)+'</span></div>';
+      panel.appendChild(d); panel.scrollTop = panel.scrollHeight;
+    }
+
+    function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+    async function ask(prompt){
+      stat.textContent = 'Menghubungkan...';
+      // Recommended: replace /api/chat with your proxy endpoint
+      const PROXY = '/api/chat';
+      try{
+        const r = await fetch(PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+        if(!r.ok) throw new Error(r.statusText);
+        const j = await r.json();
+        stat.textContent = 'Selesai';
+        return j.text || j.reply || JSON.stringify(j);
+      }catch(e){stat.textContent='Error'; throw e}
+    }
+
+    go.addEventListener('click', async ()=>{
+      const t = q.value.trim(); if(!t) return; addUser(t); q.value=''; addAI('Mengetik...');
+      try{
+        const r = await ask(t);
+        // replace last AI bubble text
+        const bubbles = panel.querySelectorAll('.bubble.ai .typing');
+        if(bubbles.length) bubbles[bubbles.length-1].textContent = r;
+      }catch(e){
+        const bubbles = panel.querySelectorAll('.bubble.ai .typing');
+        if(bubbles.length) bubbles[bubbles.length-1].textContent = 'Error: '+e.message;
+      }
+    });
+
+    q.addEventListener('keydown', e=>{ if(e.key==='Enter') go.click(); });
+  </script>
+
+</body>
+</html>
+
+
+<!--
+Instructions (read me):
+1) Both files are static HTML + JS. They expect a backend "proxy" endpoint at /api/chat that accepts POST {prompt}
+   and returns JSON { text: "..." } which is the assistant reply. This keeps your OpenAI API key secret.
+
+2) Quick insecure option (NOT RECOMMENDED): insert your OpenAI API key directly into the JavaScript and call
+   https://api.openai.com/v1/chat/completions as shown in the commented section inside mastercall_modern.html.
+
+3) If you want, I can also generate a tiny Node.js proxy (Express) that keeps the key on server and forwards requests.
+   Say "Buat proxy Node" and I'll create it (Replit-ready).
+
+Enjoy — buka file HTML di browser (double-click) untuk melihat tampilan. Untuk chat yang sebenarnya, siapkan proxy server.
+-->
